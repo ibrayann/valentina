@@ -47,9 +47,17 @@ const imagenes = [
   {
     imagenes.map((imagen) => (
       <div class={`imagen-preview absolute ${imagen.position} ${imagen.zIndex} pointer-events-auto`} data-imagen-id={imagen.id}>
-        <button class="bg-white rounded-lg shadow-lg p-2 hover:scale-105 transition-all duration-300 cursor-pointer transform hover:rotate-0">
+        <button class="imagen-abrir bg-white rounded-lg shadow-lg p-2 hover:scale-105 transition-all duration-300 cursor-pointer transform hover:rotate-0">
           <img src={imagen.src} alt={imagen.alt} class={`${imagen.size} object-cover rounded-lg`} loading="lazy" />
           <div class="absolute inset-0 bg-black opacity-0 hover:opacity-20 rounded-lg transition-opacity duration-300" />
+        </button>
+        <button
+          type="button"
+          class="imagen-eliminar absolute top-2 right-3 w-7 h-7 flex items-center justify-center bg-red-500 hover:bg-red-600 rounded-full text-white text-sm font-bold cursor-pointer shadow-lg"
+          aria-label={`Eliminar ${imagen.alt}`}
+          title="Eliminar foto"
+        >
+          ✕
         </button>
       </div>
     ))
@@ -72,7 +80,39 @@ const imagenes = [
 </div>
 
 <script>
+  const CLAVE_ELIMINADAS = 'imagenesEliminadas'
+
   let modalAbierto = false
+
+  // Función para cargar los ids de las imágenes eliminadas
+  function cargarEliminadas(): string[] {
+    const guardadas = localStorage.getItem(CLAVE_ELIMINADAS)
+    return guardadas ? JSON.parse(guardadas) : []
+  }
+
+  // Función para mostrar u ocultar las imágenes según lo guardado
+  function actualizarImagenes() {
+    const eliminadas = cargarEliminadas()
+
+    document.querySelectorAll<HTMLElement>('.imagen-preview').forEach((preview) => {
+      preview.hidden = eliminadas.includes(preview.dataset.imagenId ?? '')
+    })
+
+    const restaurarBtn = document.getElementById('restaurar-imagenes-btn')
+    if (restaurarBtn) {
+      restaurarBtn.hidden = eliminadas.length === 0
+    }
+  }
+
+  function eliminarImagen(id: string) {
+    localStorage.setItem(CLAVE_ELIMINADAS, JSON.stringify([...cargarEliminadas(), id]))
+    actualizarImagenes()
+  }
+
+  function restaurarImagenes() {
+    localStorage.removeItem(CLAVE_ELIMINADAS)
+    actualizarImagenes()
+  }
 
   function abrirModal(src: string, alt: string) {
     const modal = document.getElementById('modal')
@@ -103,6 +143,9 @@ const imagenes = [
   document.addEventListener('DOMContentLoaded', () => {
     console.log('DOM cargado, configurando eventos...')
 
+    actualizarImagenes()
+    document.getElementById('restaurar-imagenes-btn')?.addEventListener('click', restaurarImagenes)
+
     // Añadir efecto de flotación aleatorio a las imágenes
     const previews = document.querySelectorAll('.imagen-preview')
     console.log('Previews encontrados:', previews.length)
@@ -113,7 +156,11 @@ const imagenes = [
       ;(preview as HTMLElement).style.setProperty('--float-delay', `${randomDelay}s`)
       ;(preview as HTMLElement).style.setProperty('--float-duration', `${randomDuration}s`)
 
-      const button = preview.querySelector('button')
+      preview.querySelector('.imagen-eliminar')?.addEventListener('click', () => {
+        eliminarImagen((preview as HTMLElement).dataset.imagenId ?? '')
+      })
+
+      const button = preview.querySelector('.imagen-abrir')
       if (button) {
         console.log(`Configurando botón ${index + 1}`)
         button.addEventListener('click', () => {
@@ -185,15 +232,41 @@ const imagenes = [
     animation-delay: var(--float-delay, 0s);
   }
 
-  .imagen-preview button {
+  .imagen-abrir {
     transition: all 0.3s ease-in-out;
     filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.1));
   }
 
-  .imagen-preview button:hover {
+  .imagen-abrir:hover {
     transform: scale(1.1) rotate(0deg) !important;
     z-index: 50;
     filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.2));
+  }
+
+  .imagen-eliminar {
+    z-index: 60;
+    transition: opacity 0.2s ease-in-out;
+  }
+
+  /* Con mouse, la X aparece al pasar por la foto; en pantallas táctiles siempre está visible */
+  @media (hover: hover) {
+    .imagen-eliminar {
+      opacity: 0;
+    }
+
+    .imagen-preview:hover .imagen-eliminar,
+    .imagen-eliminar:focus-visible {
+      opacity: 1;
+    }
+  }
+
+  /* La foto se mueve: en pantallas táctiles la X responde en un área más grande que la visible */
+  @media (hover: none) {
+    .imagen-eliminar::before {
+      content: '';
+      position: absolute;
+      inset: -10px;
+    }
   }
 
   @keyframes float {
